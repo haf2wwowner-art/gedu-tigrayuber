@@ -1,0 +1,2047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gedu Uber — Mekelle Live Tracking & Tigray Fleet Operations</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            gedu: {
+              950: '#07111e',
+              900: '#0b192c',
+              800: '#122640',
+              700: '#1b385c',
+              amber: '#f59e0b',
+              gold: '#eab308',
+              emerald: '#10b981',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .map-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 440px;
+      border-radius: 1rem;
+      overflow: hidden;
+    }
+    @media (min-width: 768px) {
+      .map-canvas-wrap {
+        height: 500px;
+      }
+    }
+    canvas#mekelleMapCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+  <!-- Toast / Status Banner Container -->
+  <div id="toastBanner" class="fixed bottom-4 right-4 z-50 hidden max-w-sm w-full transition-all duration-300">
+    <div id="toastInner" class="flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-900 px-4 py-3 text-sm text-white shadow-2xl">
+      <span id="toastDot" class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400"></span>
+      <div class="flex-1">
+        <p id="toastTitle" class="font-semibold text-white">Notification</p>
+        <p id="toastMessage" class="text-xs text-slate-300 mt-0.5"></p>
+      </div>
+      <button type="button" onclick="hideToast()" class="text-slate-400 hover:text-white text-xs font-semibold px-1.5 py-0.5 rounded">✕</button>
+    </div>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="flex h-16 items-center justify-between gap-3">
+        <!-- Brand Mark -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 via-slate-800 to-amber-600 text-amber-300 font-extrabold text-lg shadow-md">
+            GU
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold tracking-tight text-slate-900 text-base sm:text-lg truncate">GEDU UBER</span>
+              <span class="hidden sm:inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                Tigray Network
+              </span>
+            </div>
+            <p class="text-[11px] sm:text-xs text-slate-500 truncate">
+              Owner: <strong class="text-slate-700">Gedamu Kahsay Kasa</strong> • Mekelle HQ
+            </p>
+          </div>
+        </div>
+
+        <!-- Right Controls: Currency Switcher + Platform Switcher -->
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <!-- ETB / USD Switcher -->
+          <div class="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1" role="group" aria-label="Currency Selector">
+            <button
+              id="btnCurrencyETB"
+              type="button"
+              onclick="setCurrency('ETB')"
+              class="rounded-lg px-2.5 py-1 text-xs font-bold transition bg-slate-900 text-amber-400 shadow-sm"
+            >
+              ETB
+            </button>
+            <button
+              id="btnCurrencyUSD"
+              type="button"
+              onclick="setCurrency('USD')"
+              class="rounded-lg px-2.5 py-1 text-xs font-bold transition text-slate-600 hover:text-slate-900"
+            >
+              USD
+            </button>
+          </div>
+
+          <!-- Primary Platform Tabs -->
+          <nav class="flex items-center gap-1.5" aria-label="Platform Navigation">
+            <button
+              id="navTrackingBtn"
+              type="button"
+              onclick="switchPlatform('tracking')"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm px-3 py-2 shadow-sm transition"
+            >
+              <span>Live Tracking</span>
+            </button>
+            <button
+              id="navOwnerBtn"
+              type="button"
+              onclick="switchPlatform('owner')"
+              class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs sm:text-sm px-3 py-2 transition"
+            >
+              <span id="ownerLockBadge" class="inline-block h-2 w-2 rounded-full bg-rose-500"></span>
+              <span>Owner Portal</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Tigray Regional Network Strip -->
+  <section class="border-b border-slate-200 bg-slate-900 text-white">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400 mr-1">
+            Tigray Hubs (11):
+          </span>
+          <div id="tigrayCitiesStrip" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-xs text-slate-300">
+          <div class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-lg px-2.5 py-1">
+            <span class="text-slate-400">FX Rate:</span>
+            <span class="font-semibold text-amber-300">$1 USD =</span>
+            <input
+              id="fxRateInput"
+              type="number"
+              step="0.5"
+              min="1"
+              value="126.0"
+              onchange="updateFxRate(this.value)"
+              aria-label="Exchange rate ETB per USD"
+              class="w-16 rounded bg-slate-950 border border-slate-600 px-1.5 py-0.5 text-right font-bold text-white text-xs focus:border-amber-400 focus:outline-none"
+            />
+            <span class="font-semibold text-amber-300">ETB</span>
+          </div>
+          <span class="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
+            <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Mekelle Earth Telemetry Online
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-6">
+    <!-- ===================================================================== -->
+    <!-- PLATFORM 1: UNIFIED CUSTOMER & DRIVER TRACKING PORTAL (ONE LINK)       -->
+    <!-- ===================================================================== -->
+    <div id="trackingPlatform" class="space-y-6">
+      <!-- Unified Link & Mode Banner -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center rounded-md bg-slate-900 px-2.5 py-1 text-xs font-bold text-amber-400">
+                ONE-LINK SHARED TRACKING
+              </span>
+              <h1 class="text-lg sm:text-xl font-extrabold text-slate-900">
+                Mekelle City Live Earth Tracking — Customer &amp; Driver Hub
+              </h1>
+            </div>
+            <p class="mt-1 text-xs sm:text-sm text-slate-600">
+              Share one tracking link so the <strong>Customer</strong>, <strong>Assigned Driver</strong>, and <strong>Owner (Gedamu Kahsay Kasa)</strong> monitor the same live Mekelle ride in real time.
+            </p>
+          </div>
+
+          <!-- Customer vs Driver Role Switcher -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
+              <button
+                id="roleCustomerBtn"
+                type="button"
+                onclick="setTrackingRole('customer')"
+                class="rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-bold transition bg-slate-900 text-white shadow-sm"
+              >
+                Customer View
+              </button>
+              <button
+                id="roleDriverBtn"
+                type="button"
+                onclick="setTrackingRole('driver')"
+                class="rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900"
+              >
+                Driver View
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Shareable One-Link Bar -->
+        <div class="mt-4 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div class="flex-1 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+            <span class="text-xs font-bold text-amber-700 shrink-0">Tracking Link:</span>
+            <input
+              id="shareLinkInput"
+              type="text"
+              readonly
+              value="https://gedu-uber.et/track/MEK-8841?hub=mekelle&owner=gedamu-kahsay"
+              class="w-full bg-transparent text-xs sm:text-sm font-mono text-slate-700 focus:outline-none truncate"
+            />
+          </div>
+          <button
+            type="button"
+            onclick="copyTrackingLink()"
+            class="rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 transition shrink-0"
+          >
+            Copy One-Link
+          </button>
+          <button
+            type="button"
+            onclick="cycleActiveRideLink()"
+            class="rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-semibold px-4 py-2.5 transition shrink-0"
+          >
+            Switch Active Trip
+          </button>
+        </div>
+      </div>
+
+      <!-- Map + Control Panels Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Interactive Mekelle Google Earth Style Map (7 Cols on LG) -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+                <h2 class="text-sm sm:text-base font-bold text-slate-900">
+                  Mekelle Satellite / Earth Telemetry Map
+                </h2>
+                <span id="activeTripCodeBadge" class="rounded-md bg-amber-100 text-amber-900 px-2 py-0.5 text-xs font-mono font-bold">
+                  TRIP #MEK-8841
+                </span>
+              </div>
+
+              <!-- Map Layer & Simulation Controls -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button
+                  id="mapModeEarthBtn"
+                  type="button"
+                  onclick="setMapStyle('earth')"
+                  class="rounded-lg bg-slate-900 text-amber-300 text-xs font-bold px-2.5 py-1.5 transition"
+                >
+                  Earth View
+                </button>
+                <button
+                  id="mapModeStreetBtn"
+                  type="button"
+                  onclick="setMapStyle('street')"
+                  class="rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-bold px-2.5 py-1.5 transition"
+                >
+                  City Street
+                </button>
+                <button
+                  id="simToggleBtn"
+                  type="button"
+                  onclick="toggleSimulation()"
+                  class="rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 transition"
+                >
+                  Pause Sim
+                </button>
+              </div>
+            </div>
+
+            <!-- Canvas Map -->
+            <div class="map-canvas-wrap border border-slate-800 bg-slate-950">
+              <canvas id="mekelleMapCanvas"></canvas>
+
+              <!-- Floating Telemetry HUD Overlay -->
+              <div class="pointer-events-none absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2">
+                <div class="pointer-events-auto rounded-xl bg-slate-950/85 backdrop-blur border border-slate-700/80 px-3 py-2 text-white text-xs shadow-lg">
+                  <div class="flex items-center gap-2">
+                    <span class="text-amber-400 font-bold">LAT/LNG:</span>
+                    <span id="liveCoordsText" class="font-mono text-slate-200">13.4967° N, 39.4753° E</span>
+                  </div>
+                  <div class="mt-0.5 text-[11px] text-slate-400">
+                    Click any Mekelle landmark on map to set destination
+                  </div>
+                </div>
+
+                <div class="pointer-events-auto rounded-xl bg-slate-950/85 backdrop-blur border border-slate-700/80 px-3 py-2 text-white text-xs text-right shadow-lg">
+                  <div class="text-slate-400 text-[11px]">Estimated Fare</div>
+                  <div id="hudFareText" class="text-sm sm:text-base font-extrabold text-amber-400">340.00 ETB</div>
+                  <div id="hudDistanceEta" class="text-[11px] text-emerald-300 font-medium">5.4 km • ~11 min</div>
+                </div>
+              </div>
+
+              <!-- Bottom Legend Bar -->
+              <div class="pointer-events-none absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950/85 backdrop-blur border border-slate-700/80 px-3 py-2 text-[11px] text-slate-200">
+                <div class="flex flex-wrap items-center gap-3">
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="h-2.5 w-2.5 rounded-full bg-amber-400"></span> Pickup
+                  </span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="h-2.5 w-2.5 rounded-full bg-rose-500"></span> Drop-off
+                  </span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="h-2.5 w-2.5 rounded-full bg-emerald-400"></span> Active Driver
+                  </span>
+                </div>
+                <span class="font-mono text-amber-300">GOOGLE EARTH GRID • MEKELLE, TIGRAY</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Regional Tigray Route & Dispatch Directory -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-sm sm:text-base font-bold text-slate-900">
+                  Northern Ethiopia — Tigray Intercity &amp; Mekelle Corridor
+                </h3>
+                <p class="text-xs text-slate-500">
+                  Mekelle, Humera, Shire, Axum, Adigrat, Wukro, Adigudem, Maychew, Mekoni, Korem, Alamata
+                </p>
+              </div>
+              <span class="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">
+                Owner: Gedamu Kahsay Kasa
+              </span>
+            </div>
+            <div id="tigrayCorridorCards" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+          </div>
+        </div>
+
+        <!-- Customer / Driver Action & Live Trip Panel (5 Cols on LG) -->
+        <div class="lg:col-span-5 space-y-5">
+          <!-- Customer Booking & Tracking Card -->
+          <div id="customerPanelCard" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Customer Portal</span>
+                <h3 class="text-base font-extrabold text-slate-900">Book &amp; Track Mekelle Ride</h3>
+              </div>
+              <span id="tripStatusBadge" class="rounded-full bg-emerald-100 text-emerald-800 px-3 py-1 text-xs font-bold">
+                En Route to Pickup
+              </span>
+            </div>
+
+            <form id="bookRideForm" onsubmit="createOrUpdateRide(event)" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Customer Name / Phone</label>
+                <input
+                  id="customerNameInput"
+                  type="text"
+                  required
+                  value="Selamawit Tekle (+251 91 402 8810)"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Pickup Zone (Mekelle)</label>
+                  <select
+                    id="pickupSelect"
+                    onchange="recalculateRidePreview()"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+                  ></select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Drop-off Zone (Mekelle)</label>
+                  <select
+                    id="dropoffSelect"
+                    onchange="recalculateRidePreview()"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+                  ></select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Assign Gedu Driver</label>
+                  <select
+                    id="rideDriverSelect"
+                    onchange="recalculateRidePreview()"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+                  ></select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Method</label>
+                  <select
+                    id="paymentMethodSelect"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+                  >
+                    <option value="ETB Cash / Telebirr">ETB Cash / Telebirr</option>
+                    <option value="USD Card / Wire">USD Card / International</option>
+                    <option value="ETB Corporate Account">ETB Corporate Account</option>
+                    <option value="USD Diaspora Prepaid">USD Diaspora Prepaid</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Fare Breakdown Box -->
+              <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5">
+                <div class="flex items-center justify-between text-xs text-slate-600">
+                  <span>Estimated Distance &amp; Time</span>
+                  <span id="calcDistTime" class="font-semibold text-slate-800">5.4 km • ~11 mins</span>
+                </div>
+                <div class="flex items-center justify-between text-xs text-slate-600">
+                  <span>Fare in ETB</span>
+                  <span id="calcFareETB" class="font-bold text-slate-900">340.00 ETB</span>
+                </div>
+                <div class="flex items-center justify-between text-xs text-slate-600">
+                  <span>Equivalent in USD</span>
+                  <span id="calcFareUSD" class="font-bold text-emerald-700">$2.70 USD</span>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                class="w-full rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm py-3 shadow-sm transition"
+              >
+                Dispatch &amp; Sync Live Link
+              </button>
+            </form>
+          </div>
+
+          <!-- Driver Live Console Card (Interactive in Driver View or Summary in Customer View) -->
+          <div id="driverPanelCard" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Driver Telemetry</span>
+                <h3 class="text-base font-extrabold text-slate-900">Assigned Driver &amp; Vehicle</h3>
+              </div>
+              <span class="rounded-md bg-slate-900 text-amber-400 px-2.5 py-1 text-xs font-semibold">
+                Signed by Owner
+              </span>
+            </div>
+
+            <div id="assignedDriverDetails" class="space-y-3 text-xs sm:text-sm"></div>
+
+            <!-- Driver Action Buttons (Highlighted when Driver View is selected) -->
+            <div class="mt-4 pt-4 border-t border-slate-100 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onclick="advanceTripStage()"
+                class="rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm py-2.5 px-3 transition"
+              >
+                Advance Trip Stage
+              </button>
+              <button
+                type="button"
+                onclick="pingOwnerTelemetry()"
+                class="rounded-xl border border-amber-500 bg-amber-50 hover:bg-amber-100 text-amber-950 font-bold text-xs sm:text-sm py-2.5 px-3 transition"
+              >
+                Ping Owner (Gedamu)
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Mekelle Trips Queue -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="text-sm font-extrabold text-slate-900 mb-3">Active Shared Tracking Links (Mekelle)</h3>
+            <div id="activeTripsList" class="space-y-2.5 max-h-60 overflow-y-auto custom-scrollbar pr-1"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PLATFORM 2: RESTRICTED OWNER COMMAND PLATFORM (GEDAMU KAHSAY KASA)    -->
+    <!-- ===================================================================== -->
+    <div id="ownerPlatform" class="hidden space-y-6">
+      <!-- Owner Login Gate (Shown when not authenticated as Gedamu Kahsay Kasa) -->
+      <div id="ownerLoginGate" class="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-md">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-900 text-amber-400 font-extrabold text-lg">
+            GK
+          </div>
+          <div>
+            <span class="inline-block rounded-md bg-rose-50 border border-rose-200 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+              OWNER-ONLY RESTRICTED ACCESS
+            </span>
+            <h2 class="text-xl font-extrabold text-slate-900 mt-0.5">
+              Gedu Uber Owner Command Login
+            </h2>
+          </div>
+        </div>
+
+        <p class="text-sm text-slate-600 mb-4">
+          This platform is strictly reserved for <strong>Gedamu Kahsay Kasa</strong> (Company Owner) to create driver accounts, attach IDs, licenses, and agreements, and control driver salaries in <strong>ETB</strong> and <strong>USD</strong>.
+        </p>
+
+        <div class="rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-950 mb-5">
+          <p class="font-bold">Owner Demo Credentials (Pre-filled for Immediate Testing):</p>
+          <p class="mt-1">Owner: <strong>Gedamu Kahsay Kasa</strong> • Passcode: <code class="font-mono font-bold bg-white px-1.5 py-0.5 rounded border border-amber-300">GEDU-OWNER-2026</code></p>
+        </div>
+
+        <form id="ownerLoginForm" onsubmit="handleOwnerLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Company Owner Name</label>
+            <input
+              id="ownerNameInput"
+              type="text"
+              required
+              value="Gedamu Kahsay Kasa"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium focus:border-slate-900 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Owner Security Passcode</label>
+            <input
+              id="ownerPasscodeInput"
+              type="password"
+              required
+              value="GEDU-OWNER-2026"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono focus:border-slate-900 focus:outline-none"
+            />
+          </div>
+          <p id="ownerLoginError" class="hidden text-xs font-semibold text-rose-600"></p>
+          <button
+            type="submit"
+            class="w-full rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 font-extrabold text-sm py-3 shadow transition"
+          >
+            Unlock Owner Command Center
+          </button>
+        </form>
+      </div>
+
+      <!-- Authenticated Owner Workspace -->
+      <div id="ownerDashboardContent" class="hidden space-y-6">
+        <!-- Owner Top Banner -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900 text-white p-5 sm:p-6 shadow-md">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded-md bg-amber-400 text-slate-950 px-2.5 py-0.5 text-xs font-extrabold">
+                  VERIFIED OWNER SESSION
+                </span>
+                <span class="text-xs text-emerald-400 font-semibold">
+                  ● Separate From Customer &amp; Driver Views
+                </span>
+              </div>
+              <h2 class="text-xl sm:text-2xl font-extrabold mt-1.5">
+                Gedamu Kahsay Kasa — Executive Fleet &amp; Salary Control
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-300 mt-0.5">
+                Every driver profile, ID, phone, license, car type, and agreement is countersigned by <strong>Gedamu Kahsay Kasa</strong>.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onclick="resetDemoData()"
+                class="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3.5 py-2.5 transition"
+              >
+                Reset Demo Data
+              </button>
+              <button
+                type="button"
+                onclick="handleOwnerLogout()"
+                class="rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-4 py-2.5 transition"
+              >
+                Lock &amp; Sign Out
+              </button>
+            </div>
+          </div>
+
+          <!-- Owner KPI Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mt-5">
+            <div class="rounded-xl bg-slate-800/90 border border-slate-700 p-4">
+              <p class="text-xs text-slate-400">Enrolled Gedu Drivers</p>
+              <p id="kpiDriverCount" class="text-2xl font-extrabold text-white mt-1">0</p>
+              <p id="kpiActiveDrivers" class="text-[11px] text-emerald-400 mt-0.5">0 Active • Signed</p>
+            </div>
+            <div class="rounded-xl bg-slate-800/90 border border-slate-700 p-4">
+              <p class="text-xs text-slate-400">Monthly Payroll (ETB)</p>
+              <p id="kpiPayrollETB" class="text-2xl font-extrabold text-amber-400 mt-1">0 ETB</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Controlled by Gedamu Kahsay Kasa</p>
+            </div>
+            <div class="rounded-xl bg-slate-800/90 border border-slate-700 p-4">
+              <p class="text-xs text-slate-400">Monthly Payroll (USD)</p>
+              <p id="kpiPayrollUSD" class="text-2xl font-extrabold text-emerald-400 mt-1">$0.00</p>
+              <p id="kpiFxNote" class="text-[11px] text-slate-400 mt-0.5">At 126.0 ETB / USD</p>
+            </div>
+            <div class="rounded-xl bg-slate-800/90 border border-slate-700 p-4">
+              <p class="text-xs text-slate-400">Active Mekelle Rides</p>
+              <p id="kpiActiveRides" class="text-2xl font-extrabold text-white mt-1">0</p>
+              <p class="text-[11px] text-amber-300 mt-0.5">11 Tigray Cities Connected</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Driver Creation & Agreement Form + Salary Controller -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Create New Driver Account Form (7 Cols) -->
+          <div class="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
+            <div class="border-b border-slate-100 pb-3 mb-4">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Owner Onboarding</span>
+              <h3 class="text-lg font-extrabold text-slate-900">
+                Create Driver Login Account &amp; Signed Agreement
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Attaches Driver ID, Phone, License, Car Type, Contact Info, Agreement, Salary, and Owner Signature (<strong>Gedamu Kahsay Kasa</strong>).
+              </p>
+            </div>
+
+            <form id="createDriverForm" onsubmit="createDriverAccount(event)" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Driver Full Name *</label>
+                  <input
+                    id="drvName"
+                    type="text"
+                    required
+                    placeholder="e.g., Kibrom Gebremedhin"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Driver Login Username / Code *</label>
+                  <input
+                    id="drvLoginId"
+                    type="text"
+                    required
+                    placeholder="e.g., gedu.kibrom.mek"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono focus:border-amber-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">National / Kebele ID No. *</label>
+                  <input
+                    id="drvNationalId"
+                    type="text"
+                    required
+                    placeholder="e.g., TIG-MEK-449102"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number *</label>
+                  <input
+                    id="drvPhone"
+                    type="tel"
+                    required
+                    placeholder="+251 91 455 1122"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Driver License No. *</label>
+                  <input
+                    id="drvLicense"
+                    type="text"
+                    required
+                    placeholder="e.g., ET-TIG-DL-88321"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Car Type &amp; Plate *</label>
+                  <input
+                    id="drvCarType"
+                    type="text"
+                    required
+                    placeholder="e.g., Toyota Corolla Hybrid • TIG 3-44102"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Emergency / Contact Info *</label>
+                  <input
+                    id="drvContactInfo"
+                    type="text"
+                    required
+                    placeholder="e.g., Hawelti Sub-city, Mekelle • Next of Kin: +251 91..."
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Monthly Base Salary (ETB) *</label>
+                  <input
+                    id="drvSalaryETB"
+                    type="number"
+                    min="1000"
+                    step="100"
+                    required
+                    value="18500"
+                    oninput="syncSalaryPreview('ETB')"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:border-amber-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Salary Equivalent (USD)</label>
+                  <input
+                    id="drvSalaryUSDPreview"
+                    type="text"
+                    readonly
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-emerald-700"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Operating Hub</label>
+                  <select
+                    id="drvHub"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+                  ></select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Employment &amp; Tracking Agreement Terms</label>
+                <textarea
+                  id="drvAgreementTerms"
+                  rows="2"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:border-amber-500 focus:outline-none"
+                >Driver agrees to live Mekelle GPS/Earth tracking during duty hours, safe passenger transport across Tigray, and salary settlement in ETB or USD as authorized by Gedamu Kahsay Kasa.</textarea>
+              </div>
+
+              <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <label class="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    id="drvOwnerSignCheckbox"
+                    type="checkbox"
+                    checked
+                    required
+                    class="mt-0.5 h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                  />
+                  <span>
+                    <strong>Official Owner Signature:</strong> Signed &amp; approved by <strong>Gedamu Kahsay Kasa</strong> (Company Owner, Gedu Uber).
+                  </span>
+                </label>
+                <span class="font-serif italic text-sm font-bold text-slate-900 border-b border-slate-400 px-2 shrink-0">
+                  Gedamu Kahsay Kasa
+                </span>
+              </div>
+
+              <button
+                type="submit"
+                class="w-full rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 font-extrabold text-sm py-3 shadow-sm transition"
+              >
+                Create Driver Account &amp; Sign Agreement
+              </button>
+            </form>
+          </div>
+
+          <!-- Quick Salary & Payout Controller (5 Cols) -->
+          <div class="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="border-b border-slate-100 pb-3 mb-4">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Salary Control (ETB / USD)</span>
+                <h3 class="text-lg font-extrabold text-slate-900">Adjust Driver Salary &amp; Pay</h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Set salaries directly in <strong>ETB</strong> or <strong>USD</strong> and disburse bonuses or monthly pay.
+                </p>
+              </div>
+
+              <div class="space-y-3.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Select Driver</label>
+                  <select
+                    id="salaryTargetDriverSelect"
+                    onchange="loadSelectedDriverSalary()"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium focus:border-amber-500 focus:outline-none"
+                  ></select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Salary (ETB)</label>
+                    <input
+                      id="controlSalaryETB"
+                      type="number"
+                      step="100"
+                      min="0"
+                      oninput="onControlSalaryETBChange(this.value)"
+                      class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold focus:border-amber-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Salary (USD)</label>
+                    <input
+                      id="controlSalaryUSD"
+                      type="number"
+                      step="1"
+                      min="0"
+                      oninput="onControlSalaryUSDChange(this.value)"
+                      class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-emerald-700 focus:border-amber-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Bonus / Adjustment Note</label>
+                  <input
+                    id="salaryNoteInput"
+                    type="text"
+                    placeholder="e.g., Mekelle peak shift bonus / Annual review"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+                  />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onclick="saveDriverSalaryAdjustment()"
+                    class="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm py-2.5 px-3 transition"
+                  >
+                    Update Salary Rate
+                  </button>
+                  <button
+                    type="button"
+                    onclick="recordSalaryPayout()"
+                    class="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm py-2.5 px-3 transition"
+                  >
+                    Record Payout (<span id="payoutCurrencyLabel">ETB</span>)
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-5 rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-600">
+              <p class="font-bold text-slate-800">Owner Governance Rule:</p>
+              <p class="mt-0.5">
+                Salary rates, payout logs, and driver suspension switches are stored locally in your browser and reflected immediately across all displays.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Driver Registry & Signed Contracts Table -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-lg font-extrabold text-slate-900">
+                Registered Drivers, IDs, Licenses &amp; Owner-Signed Agreements
+              </h3>
+              <p class="text-xs text-slate-500">
+                Every driver entry is attached to ID, phone, license, car type, contact info, salary, and Gedamu Kahsay Kasa's signature.
+              </p>
+            </div>
+            <span class="rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1.5">
+              Easy Maintenance • LocalStorage Synced
+            </span>
+          </div>
+
+          <div class="overflow-x-auto custom-scrollbar">
+            <table class="min-w-full divide-y divide-slate-200 text-left text-xs sm:text-sm">
+              <thead class="bg-slate-50 text-slate-600 font-bold uppercase text-[11px]">
+                <tr>
+                  <th class="py-3 px-3">Driver &amp; Login</th>
+                  <th class="py-3 px-3">ID &amp; License</th>
+                  <th class="py-3 px-3">Car &amp; Contact</th>
+                  <th class="py-3 px-3">Salary (ETB / USD)</th>
+                  <th class="py-3 px-3">Owner Signature</th>
+                  <th class="py-3 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="driversTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white mt-10">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div>
+        <strong class="text-slate-800">Gedu Uber</strong> — Northern Ethiopia (Tigray) Mobility &amp; Mekelle Live Tracking • Owner: <strong class="text-slate-800">Gedamu Kahsay Kasa</strong>
+      </div>
+      <div>
+        Cities: Mekelle, Humera, Shire, Axum, Adigrat, Wukro, Adigudem, Maychew, Mekoni, Korem, Alamata
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * =========================================================================
+     * GEDU UBER — CORE APPLICATION STATE & MAINTENANCE ARCHITECTURE
+     * Owner: Gedamu Kahsay Kasa
+     * Coverage: Mekelle, Humera, Shire, Axum, Adigrat, Wukro, Adigudem,
+     *           Maychew, Mekoni, Korem, Alamata
+     * =========================================================================
+     */
+    const STORAGE_KEY = 'gedu_uber_state_v1';
+    const OWNER_NAME = 'Gedamu Kahsay Kasa';
+    const OWNER_PASSCODE = 'GEDU-OWNER-2026';
+
+    const TIGRAY_CITIES = [
+      'Mekelle',
+      'Humera',
+      'Shire',
+      'Axum',
+      'Adigrat',
+      'Wukro',
+      'Adigudem',
+      'Maychew',
+      'Mekoni',
+      'Korem',
+      'Alamata',
+    ];
+
+    const TIGRAY_CORRIDORS = [
+      {
+        title: 'Mekelle ↔ Wukro ↔ Adigrat ↔ Axum / Shire',
+        distance: '225 km to Axum',
+        note: 'Northern heritage & border corridor with scheduled Gedu fleet dispatch.',
+      },
+      {
+        title: 'Mekelle ↔ Adigudem ↔ Maychew ↔ Korem ↔ Alamata',
+        distance: '185 km to Alamata',
+        note: 'Southern Tigray highland-to-valley route monitored via Gedu dispatch.',
+      },
+      {
+        title: 'Shire ↔ Humera Western Corridor',
+        distance: '295 km west hub',
+        note: 'Agricultural & trade hub coverage in ETB and USD settlement.',
+      },
+    ];
+
+    // Mekelle City Landmarks (normalized x, y on map + real-world approx lat/lng)
+    const MEKELLE_LANDMARKS = [
+      { id: 'romanat', name: 'Romanat Square', x: 0.48, y: 0.46, lat: 13.4967, lng: 39.4753 },
+      { id: 'hawelti', name: 'Hawelti Monument', x: 0.34, y: 0.35, lat: 13.5082, lng: 39.4611 },
+      { id: 'ayder', name: 'Ayder Referral & Campus', x: 0.72, y: 0.68, lat: 13.4795, lng: 39.4964 },
+      { id: 'quiha', name: 'Quiha Junction', x: 0.84, y: 0.42, lat: 13.4921, lng: 39.5128 },
+      { id: 'kedamay', name: 'Kedamay Weyane Mall', x: 0.54, y: 0.62, lat: 13.4864, lng: 39.4809 },
+      { id: 'adi_haki', name: 'Adi Haki / Planet Hotel', x: 0.27, y: 0.57, lat: 13.4902, lng: 39.4548 },
+    ];
+
+    const DEFAULT_DRIVERS = [
+      {
+        id: 'DRV-101',
+        name: 'Tsegay Berhe Hailu',
+        loginId: 'gedu.tsegay.mek',
+        nationalId: 'TIG-MEK-774120',
+        phone: '+251 91 411 2233',
+        licenseNo: 'ET-TIG-DL-50912',
+        carType: 'Toyota Corolla • TIG 3-21984',
+        contactInfo: 'Romanat Sub-city, Mekelle • Kin: +251 91 499 0011',
+        hub: 'Mekelle',
+        salaryETB: 19500,
+        paidETB: 19500,
+        agreementTerms: 'Full-time Mekelle city tracking & passenger service under Gedu Uber rules.',
+        signedByOwner: OWNER_NAME,
+        signedDate: '2026-01-15',
+        active: true,
+      },
+      {
+        id: 'DRV-102',
+        name: 'Merhawi Haftu Gidey',
+        loginId: 'gedu.merhawi.mek',
+        nationalId: 'TIG-MEK-882319',
+        phone: '+251 91 478 9012',
+        licenseNo: 'ET-TIG-DL-61204',
+        carType: 'Suzuki Dzire • TIG 3-55019',
+        contactInfo: 'Ayder Road, Mekelle • Kin: +251 92 310 4455',
+        hub: 'Mekelle',
+        salaryETB: 17800,
+        paidETB: 17800,
+        agreementTerms: 'Mekelle & Wukro/Adigudem corridor service with live Google Earth link.',
+        signedByOwner: OWNER_NAME,
+        signedDate: '2026-02-02',
+        active: true,
+      },
+      {
+        id: 'DRV-103',
+        name: 'Hagos Kidane Tesfay',
+        loginId: 'gedu.hagos.axm',
+        nationalId: 'TIG-AXM-339104',
+        phone: '+251 91 466 7788',
+        licenseNo: 'ET-TIG-DL-73488',
+        carType: 'Toyota Vitz • TIG 3-10942',
+        contactInfo: 'Hawelti / Axum Route • Kin: +251 91 422 8899',
+        hub: 'Axum',
+        salaryETB: 21000,
+        paidETB: 21000,
+        agreementTerms: 'Regional Tigray & Mekelle dispatch driver signed by Gedamu Kahsay Kasa.',
+        signedByOwner: OWNER_NAME,
+        signedDate: '2026-03-10',
+        active: true,
+      },
+    ];
+
+    const DEFAULT_RIDES = [
+      {
+        code: 'MEK-8841',
+        customer: 'Selamawit Tekle (+251 91 402 8810)',
+        pickupId: 'romanat',
+        dropoffId: 'ayder',
+        driverId: 'DRV-101',
+        paymentMethod: 'ETB Cash / Telebirr',
+        status: 'En Route to Drop-off',
+        progress: 0.42,
+      },
+      {
+        code: 'MEK-8842',
+        customer: 'Daniel Abrha (+251 91 488 3319)',
+        pickupId: 'hawelti',
+        dropoffId: 'quiha',
+        driverId: 'DRV-102',
+        paymentMethod: 'USD Card / Wire',
+        status: 'Picking Up Passenger',
+        progress: 0.18,
+      },
+    ];
+
+    function loadInitialState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            currency: parsed.currency === 'USD' ? 'USD' : 'ETB',
+            fxRate: Number(parsed.fxRate) > 0 ? Number(parsed.fxRate) : 126.0,
+            platform: parsed.platform === 'owner' ? 'owner' : 'tracking',
+            trackingRole: parsed.trackingRole === 'driver' ? 'driver' : 'customer',
+            mapStyle: parsed.mapStyle === 'street' ? 'street' : 'earth',
+            ownerAuthenticated: Boolean(parsed.ownerAuthenticated),
+            drivers: Array.isArray(parsed.drivers) && parsed.drivers.length ? parsed.drivers : DEFAULT_DRIVERS,
+            rides: Array.isArray(parsed.rides) && parsed.rides.length ? parsed.rides : DEFAULT_RIDES,
+            activeRideCode: parsed.activeRideCode || DEFAULT_RIDES[0].code,
+          };
+        }
+      } catch (err) {
+        console.warn('Using default Gedu Uber state:', err);
+      }
+
+      return {
+        currency: 'ETB',
+        fxRate: 126.0,
+        platform: 'tracking',
+        trackingRole: 'customer',
+        mapStyle: 'earth',
+        ownerAuthenticated: false,
+        drivers: structuredClone(DEFAULT_DRIVERS),
+        rides: structuredClone(DEFAULT_RIDES),
+        activeRideCode: DEFAULT_RIDES[0].code,
+      };
+    }
+
+    let state = loadInitialState();
+    let simulationRunning = true;
+    let animFrameId = null;
+    let currentDriverPos = { x: 0.48, y: 0.46, lat: 13.4967, lng: 39.4753 };
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.error('Failed to persist Gedu Uber state:', err);
+      }
+    }
+
+    function showToast(title, message, tone = 'amber') {
+      const banner = document.getElementById('toastBanner');
+      const toastTitle = document.getElementById('toastTitle');
+      const toastMessage = document.getElementById('toastMessage');
+      const dot = document.getElementById('toastDot');
+
+      toastTitle.textContent = title;
+      toastMessage.textContent = message;
+      dot.className = `mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
+        tone === 'emerald' ? 'bg-emerald-400' : tone === 'rose' ? 'bg-rose-400' : 'bg-amber-400'
+      }`;
+      banner.classList.remove('hidden');
+
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        hideToast();
+      }, 3600);
+    }
+
+    function hideToast() {
+      document.getElementById('toastBanner').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // CURRENCY & FORMATTING HELPERS (ETB / USD)
+    // =========================================================================
+    function etbToUsd(etbAmount) {
+      return Number(etbAmount || 0) / state.fxRate;
+    }
+
+    function usdToEtb(usdAmount) {
+      return Number(usdAmount || 0) * state.fxRate;
+    }
+
+    function formatMoneyFromETB(etbAmount) {
+      const val = Number(etbAmount || 0);
+      if (state.currency === 'USD') {
+        return `$${etbToUsd(val).toFixed(2)} USD`;
+      }
+      return `${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`;
+    }
+
+    function setCurrency(curr) {
+      state.currency = curr === 'USD' ? 'USD' : 'ETB';
+      saveState();
+      syncCurrencyButtons();
+      renderAll();
+      showToast('Currency Switched', `Displaying fares and salaries in ${state.currency}.`, 'emerald');
+    }
+
+    function syncCurrencyButtons() {
+      const etbBtn = document.getElementById('btnCurrencyETB');
+      const usdBtn = document.getElementById('btnCurrencyUSD');
+      const payoutLabel = document.getElementById('payoutCurrencyLabel');
+
+      if (state.currency === 'ETB') {
+        etbBtn.className = 'rounded-lg px-2.5 py-1 text-xs font-bold transition bg-slate-900 text-amber-400 shadow-sm';
+        usdBtn.className = 'rounded-lg px-2.5 py-1 text-xs font-bold transition text-slate-600 hover:text-slate-900';
+      } else {
+        usdBtn.className = 'rounded-lg px-2.5 py-1 text-xs font-bold transition bg-slate-900 text-amber-400 shadow-sm';
+        etbBtn.className = 'rounded-lg px-2.5 py-1 text-xs font-bold transition text-slate-600 hover:text-slate-900';
+      }
+      if (payoutLabel) payoutLabel.textContent = state.currency;
+    }
+
+    function updateFxRate(newRate) {
+      const rate = parseFloat(newRate);
+      if (!Number.isFinite(rate) || rate <= 0) {
+        showToast('Invalid FX Rate', 'Please enter a valid positive ETB per USD rate.', 'rose');
+        return;
+      }
+      state.fxRate = rate;
+      saveState();
+      renderAll();
+      showToast('Exchange Rate Updated', `1 USD = ${rate.toFixed(2)} ETB`, 'amber');
+    }
+
+    // =========================================================================
+    // PLATFORM NAVIGATION (TRACKING PORTAL vs OWNER PORTAL)
+    // =========================================================================
+    function switchPlatform(platformName) {
+      state.platform = platformName === 'owner' ? 'owner' : 'tracking';
+      saveState();
+
+      const trackingEl = document.getElementById('trackingPlatform');
+      const ownerEl = document.getElementById('ownerPlatform');
+      const navTrackingBtn = document.getElementById('navTrackingBtn');
+      const navOwnerBtn = document.getElementById('navOwnerBtn');
+
+      if (state.platform === 'owner') {
+        trackingEl.classList.add('hidden');
+        ownerEl.classList.remove('hidden');
+        navOwnerBtn.className = 'inline-flex items-center gap-1.5 rounded-xl bg-slate-900 text-amber-400 font-bold text-xs sm:text-sm px-3 py-2 shadow-sm transition';
+        navTrackingBtn.className = 'inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs sm:text-sm px-3 py-2 transition';
+        syncOwnerGateView();
+      } else {
+        ownerEl.classList.add('hidden');
+        trackingEl.classList.remove('hidden');
+        navTrackingBtn.className = 'inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm px-3 py-2 shadow-sm transition';
+        navOwnerBtn.className = 'inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs sm:text-sm px-3 py-2 transition';
+        resizeAndDrawMap();
+      }
+    }
+
+    function setTrackingRole(role) {
+      state.trackingRole = role === 'driver' ? 'driver' : 'customer';
+      saveState();
+
+      const custBtn = document.getElementById('roleCustomerBtn');
+      const drvBtn = document.getElementById('roleDriverBtn');
+      const custCard = document.getElementById('customerPanelCard');
+      const drvCard = document.getElementById('driverPanelCard');
+
+      if (state.trackingRole === 'driver') {
+        drvBtn.className = 'rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-bold transition bg-emerald-600 text-white shadow-sm';
+        custBtn.className = 'rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900';
+        drvCard.classList.add('ring-2', 'ring-emerald-500');
+        custCard.classList.remove('ring-2', 'ring-amber-400');
+        showToast('Driver View Active', 'Showing live Mekelle driver telemetry & trip stage controls.', 'emerald');
+      } else {
+        custBtn.className = 'rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-bold transition bg-slate-900 text-white shadow-sm';
+        drvBtn.className = 'rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900';
+        custCard.classList.add('ring-2', 'ring-amber-400');
+        drvCard.classList.remove('ring-2', 'ring-emerald-500');
+        showToast('Customer View Active', 'Book or track your live Mekelle ride via the shared one-link.', 'amber');
+      }
+    }
+
+    // =========================================================================
+    // TIGRAY CITIES & CORRIDORS RENDERING
+    // =========================================================================
+    function renderTigrayStripAndCorridors() {
+      const strip = document.getElementById('tigrayCitiesStrip');
+      strip.innerHTML = TIGRAY_CITIES.map((city, idx) => {
+        const isHq = idx === 0;
+        return `<span class="rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+          isHq
+            ? 'bg-amber-400 text-slate-950 font-bold'
+            : 'bg-slate-800 text-slate-200 border border-slate-700'
+        }">${city}</span>`;
+      }).join('');
+
+      const hubSelect = document.getElementById('drvHub');
+      if (hubSelect) {
+        const prev = hubSelect.value;
+        hubSelect.innerHTML = TIGRAY_CITIES.map(
+          (city) => `<option value="${city}">${city} Hub</option>`
+        ).join('');
+        if (prev) hubSelect.value = prev;
+      }
+
+      const corridorContainer = document.getElementById('tigrayCorridorCards');
+      corridorContainer.innerHTML = TIGRAY_CORRIDORS.map(
+        (c) => `
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p class="text-xs font-bold text-slate-900">${c.title}</p>
+          <p class="text-[11px] font-semibold text-amber-700 mt-1">${c.distance}</p>
+          <p class="text-[11px] text-slate-600 mt-1">${c.note}</p>
+        </div>
+      `
+      ).join('');
+    }
+
+    // =========================================================================
+    // RIDE & TRACKING LOGIC (ONE-LINK SHARED BETWEEN CUSTOMER, DRIVER, OWNER)
+    // =========================================================================
+    function getActiveRide() {
+      return state.rides.find((r) => r.code === state.activeRideCode) || state.rides[0];
+    }
+
+    function getLandmarkById(id) {
+      return MEKELLE_LANDMARKS.find((l) => l.id === id) || MEKELLE_LANDMARKS[0];
+    }
+
+    function getDriverById(id) {
+      return state.drivers.find((d) => d.id === id) || state.drivers[0];
+    }
+
+    function computeRouteMetrics(pickupId, dropoffId) {
+      const p = getLandmarkById(pickupId);
+      const d = getLandmarkById(dropoffId);
+      const dx = (d.x - p.x) * 11.5; // approximate km scale across Mekelle
+      const dy = (d.y - p.y) * 11.5;
+      const rawDist = Math.sqrt(dx * dx + dy * dy);
+      const distanceKm = Math.max(1.8, Number((rawDist * 1.25 + 1.4).toFixed(1)));
+      const etaMins = Math.max(5, Math.round(distanceKm * 2.3));
+      const fareETB = Math.round((120 + distanceKm * 42) / 5) * 5;
+      const fareUSD = etbToUsd(fareETB);
+      return { distanceKm, etaMins, fareETB, fareUSD };
+    }
+
+    function populateRideSelects() {
+      const pickupSel = document.getElementById('pickupSelect');
+      const dropoffSel = document.getElementById('dropoffSelect');
+      const driverSel = document.getElementById('rideDriverSelect');
+      const activeRide = getActiveRide();
+
+      const optionsHtml = MEKELLE_LANDMARKS.map(
+        (lm) => `<option value="${lm.id}">${lm.name}</option>`
+      ).join('');
+
+      pickupSel.innerHTML = optionsHtml;
+      dropoffSel.innerHTML = optionsHtml;
+      pickupSel.value = activeRide.pickupId;
+      dropoffSel.value = activeRide.dropoffId;
+
+      driverSel.innerHTML = state.drivers
+        .map(
+          (drv) =>
+            `<option value="${drv.id}">${drv.name} (${drv.carType.split('•')[0].trim()})</option>`
+        )
+        .join('');
+      driverSel.value = activeRide.driverId;
+    }
+
+    function recalculateRidePreview() {
+      const pickupId = document.getElementById('pickupSelect').value;
+      const dropoffId = document.getElementById('dropoffSelect').value;
+      const driverId = document.getElementById('rideDriverSelect').value;
+      const metrics = computeRouteMetrics(pickupId, dropoffId);
+
+      document.getElementById('calcDistTime').textContent = `${metrics.distanceKm} km • ~${metrics.etaMins} mins`;
+      document.getElementById('calcFareETB').textContent = `${metrics.fareETB.toFixed(2)} ETB`;
+      document.getElementById('calcFareUSD').textContent = `$${metrics.fareUSD.toFixed(2)} USD`;
+
+      document.getElementById('hudFareText').textContent = formatMoneyFromETB(metrics.fareETB);
+      document.getElementById('hudDistanceEta').textContent = `${metrics.distanceKm} km • ~${metrics.etaMins} min`;
+
+      renderAssignedDriverCard(getDriverById(driverId));
+    }
+
+    function createOrUpdateRide(event) {
+      event.preventDefault();
+      const customer = document.getElementById('customerNameInput').value.trim();
+      const pickupId = document.getElementById('pickupSelect').value;
+      const dropoffId = document.getElementById('dropoffSelect').value;
+      const driverId = document.getElementById('rideDriverSelect').value;
+      const paymentMethod = document.getElementById('paymentMethodSelect').value;
+
+      if (pickupId === dropoffId) {
+        showToast('Select Different Zones', 'Pickup and drop-off points in Mekelle should be distinct.', 'rose');
+        return;
+      }
+
+      const code = `MEK-${Math.floor(1000 + Math.random() * 8999)}`;
+      const newRide = {
+        code,
+        customer,
+        pickupId,
+        dropoffId,
+        driverId,
+        paymentMethod,
+        status: 'Driver Assigned • Live Link Active',
+        progress: 0.08,
+      };
+
+      state.rides.unshift(newRide);
+      state.activeRideCode = code;
+      saveState();
+      renderAll();
+      showToast('Live Trip Dispatched', `Shared link generated for ${code}.`, 'emerald');
+    }
+
+    function selectRideByCode(code) {
+      if (!state.rides.some((r) => r.code === code)) return;
+      state.activeRideCode = code;
+      const ride = getActiveRide();
+      document.getElementById('customerNameInput').value = ride.customer;
+      document.getElementById('paymentMethodSelect').value = ride.paymentMethod;
+      saveState();
+      renderAll();
+    }
+
+    function cycleActiveRideLink() {
+      if (!state.rides.length) return;
+      const idx = state.rides.findIndex((r) => r.code === state.activeRideCode);
+      const next = state.rides[(idx + 1) % state.rides.length];
+      selectRideByCode(next.code);
+      showToast('Switched Shared Link', `Now tracking Trip #${next.code} in Mekelle.`, 'amber');
+    }
+
+    function copyTrackingLink() {
+      const input = document.getElementById('shareLinkInput');
+      input.select();
+      try {
+        document.execCommand('copy');
+        showToast('One-Link Copied', 'Share with customer, driver, or owner Gedamu Kahsay Kasa.', 'emerald');
+      } catch (err) {
+        showToast('Copy Ready', 'Select the link field to copy manually.', 'amber');
+      }
+    }
+
+    function advanceTripStage() {
+      const ride = getActiveRide();
+      const stages = [
+        'Driver Assigned • Live Link Active',
+        'En Route to Pickup',
+        'Passenger Onboard • Mekelle Route',
+        'Completed • Settled in ETB/USD',
+      ];
+      const currentIdx = stages.indexOf(ride.status);
+      const nextIdx = (currentIdx + 1) % stages.length;
+      ride.status = stages[nextIdx];
+      ride.progress = nextIdx === 3 ? 1.0 : Math.min(0.92, ride.progress + 0.25);
+      saveState();
+      renderAll();
+      showToast('Trip Status Updated', `${ride.code}: ${ride.status}`, 'emerald');
+    }
+
+    function pingOwnerTelemetry() {
+      const ride = getActiveRide();
+      const drv = getDriverById(ride.driverId);
+      showToast(
+        'Telemetry Sent to Owner',
+        `${OWNER_NAME} received live Mekelle ping for ${drv.name} on Trip #${ride.code}.`,
+        'amber'
+      );
+    }
+
+    function renderAssignedDriverCard(drv) {
+      const container = document.getElementById('assignedDriverDetails');
+      if (!drv) return;
+      container.innerHTML = `
+        <div class="flex items-center justify-between bg-slate-50 rounded-xl p-3 border border-slate-200">
+          <div>
+            <p class="font-extrabold text-slate-900 text-sm">${drv.name}</p>
+            <p class="text-xs text-slate-500">Login ID: <span class="font-mono text-slate-700">${drv.loginId}</span> • Hub: ${drv.hub}</p>
+          </div>
+          <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+            drv.active ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+          }">${drv.active ? 'Active' : 'Suspended'}</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5">
+            <span class="text-slate-400 block">Vehicle &amp; Plate</span>
+            <span class="font-semibold text-slate-800">${drv.carType}</span>
+          </div>
+          <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5">
+            <span class="text-slate-400 block">Driver Phone</span>
+            <span class="font-semibold text-slate-800">${drv.phone}</span>
+          </div>
+          <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5">
+            <span class="text-slate-400 block">ID &amp; License</span>
+            <span class="font-mono font-semibold text-slate-800">${drv.nationalId} • ${drv.licenseNo}</span>
+          </div>
+          <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5">
+            <span class="text-slate-400 block">Agreement Countersigned By</span>
+            <span class="font-bold text-amber-800">${drv.signedByOwner}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderActiveTripsList() {
+      const listEl = document.getElementById('activeTripsList');
+      listEl.innerHTML = state.rides
+        .map((r) => {
+          const p = getLandmarkById(r.pickupId);
+          const d = getLandmarkById(r.dropoffId);
+          const drv = getDriverById(r.driverId);
+          const metrics = computeRouteMetrics(r.pickupId, r.dropoffId);
+          const isSelected = r.code === state.activeRideCode;
+          return `
+            <button
+              type="button"
+              onclick="selectRideByCode('${r.code}')"
+              class="w-full text-left rounded-xl border p-3 transition ${
+                isSelected
+                  ? 'border-amber-400 bg-amber-50/70 shadow-sm'
+                  : 'border-slate-200 bg-white hover:bg-slate-50'
+              }"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs font-extrabold text-slate-900">#${r.code}</span>
+                <span class="text-xs font-bold text-amber-700">${formatMoneyFromETB(metrics.fareETB)}</span>
+              </div>
+              <p class="text-xs font-semibold text-slate-800 mt-1">${p.name} → ${d.name}</p>
+              <div class="flex items-center justify-between text-[11px] text-slate-500 mt-1">
+                <span>Driver: ${drv.name}</span>
+                <span class="font-medium text-emerald-700">${r.status}</span>
+              </div>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // MEKELLE GOOGLE EARTH / STREET INTERACTIVE CANVAS MAP
+    // =========================================================================
+    function setMapStyle(style) {
+      state.mapStyle = style === 'street' ? 'street' : 'earth';
+      saveState();
+
+      const earthBtn = document.getElementById('mapModeEarthBtn');
+      const streetBtn = document.getElementById('mapModeStreetBtn');
+      if (state.mapStyle === 'earth') {
+        earthBtn.className = 'rounded-lg bg-slate-900 text-amber-300 text-xs font-bold px-2.5 py-1.5 transition';
+        streetBtn.className = 'rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-bold px-2.5 py-1.5 transition';
+      } else {
+        streetBtn.className = 'rounded-lg bg-slate-900 text-amber-300 text-xs font-bold px-2.5 py-1.5 transition';
+        earthBtn.className = 'rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-bold px-2.5 py-1.5 transition';
+      }
+      drawMekelleMap();
+    }
+
+    function toggleSimulation() {
+      simulationRunning = !simulationRunning;
+      const btn = document.getElementById('simToggleBtn');
+      if (simulationRunning) {
+        btn.textContent = 'Pause Sim';
+        btn.className = 'rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 transition';
+        showToast('Live Simulation Resumed', 'Mekelle driver telemetry is updating smoothly.', 'emerald');
+      } else {
+        btn.textContent = 'Resume Sim';
+        btn.className = 'rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold px-3 py-1.5 transition';
+        showToast('Simulation Paused', 'Telemetry frozen for inspection.', 'amber');
+      }
+    }
+
+    function resizeAndDrawMap() {
+      const canvas = document.getElementById('mekelleMapCanvas');
+      if (!canvas || !canvas.parentElement) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(240, Math.floor(rect.height * dpr));
+      drawMekelleMap();
+    }
+
+    function drawMekelleMap() {
+      const canvas = document.getElementById('mekelleMapCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const isEarth = state.mapStyle === 'earth';
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Base terrain / satellite or street palette
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      if (isEarth) {
+        grad.addColorStop(0, '#0f291e');
+        grad.addColorStop(0.5, '#163828');
+        grad.addColorStop(1, '#0c1f1a');
+      } else {
+        grad.addColorStop(0, '#e2e8f0');
+        grad.addColorStop(1, '#cbd5e1');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle Google Earth / Latitude-Longitude Grid
+      ctx.strokeStyle = isEarth ? 'rgba(167, 243, 208, 0.08)' : 'rgba(15, 23, 42, 0.08)';
+      ctx.lineWidth = 1;
+      const cols = 8;
+      const rows = 6;
+      for (let c = 1; c < cols; c++) {
+        const x = (w / cols) * c;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      for (let r = 1; r < rows; r++) {
+        const y = (h / rows) * r;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // Mekelle Arterial Corridors
+      ctx.strokeStyle = isEarth ? 'rgba(251, 191, 36, 0.22)' : 'rgba(100, 116, 139, 0.35)';
+      ctx.lineWidth = Math.max(2, w * 0.004);
+      for (let i = 0; i < MEKELLE_LANDMARKS.length - 1; i++) {
+        const a = MEKELLE_LANDMARKS[i];
+        const b = MEKELLE_LANDMARKS[i + 1];
+        ctx.beginPath();
+        ctx.moveTo(a.x * w, a.y * h);
+        ctx.lineTo(b.x * w, b.y * h);
+        ctx.stroke();
+      }
+
+      // Active Ride Path
+      const ride = getActiveRide();
+      const pickup = getLandmarkById(ride.pickupId);
+      const dropoff = getLandmarkById(ride.dropoffId);
+
+      const px = pickup.x * w;
+      const py = pickup.y * h;
+      const dx = dropoff.x * w;
+      const dy = dropoff.y * h;
+
+      ctx.save();
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(dx, dy);
+      ctx.stroke();
+      ctx.restore();
+
+      // Interpolate live driver position along pickup -> dropoff
+      const t = ride.progress;
+      const drvX = px + (dx - px) * t;
+      const drvY = py + (dy - py) * t;
+
+      const curLat = (pickup.lat + (dropoff.lat - pickup.lat) * t).toFixed(4);
+      const curLng = (pickup.lng + (dropoff.lng - pickup.lng) * t).toFixed(4);
+      currentDriverPos = { x: drvX / w, y: drvY / h, lat: curLat, lng: curLng };
+
+      const coordsEl = document.getElementById('liveCoordsText');
+      if (coordsEl) {
+        coordsEl.textContent = `${curLat}° N, ${curLng}° E`;
+      }
+
+      // Draw Mekelle Landmarks
+      MEKELLE_LANDMARKS.forEach((lm) => {
+        const lx = lm.x * w;
+        const ly = lm.y * h;
+        const isPickup = lm.id === pickup.id;
+        const isDropoff = lm.id === dropoff.id;
+
+        ctx.beginPath();
+        ctx.arc(lx, ly, isPickup || isDropoff ? 8 : 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = isPickup ? '#f59e0b' : isDropoff ? '#f43f5e' : isEarth ? '#a7f3d0' : '#334155';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = isEarth ? '#064e3b' : '#ffffff';
+        ctx.stroke();
+
+        ctx.font = `600 ${Math.max(11, Math.round(w * 0.014))}px Inter, sans-serif`;
+        ctx.fillStyle = isEarth ? '#f8fafc' : '#0f172a';
+        ctx.fillText(lm.name, lx + 11, ly + 4);
+      });
+
+      // Draw Live Gedu Uber Driver Marker
+      ctx.beginPath();
+      ctx.arc(drvX, drvY, 15, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(drvX, drvY, 8.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#10b981';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+    }
+
+    function handleMapCanvasClick(event) {
+      const canvas = document.getElementById('mekelleMapCanvas');
+      const rect = canvas.getBoundingClientRect();
+      const nx = (event.clientX - rect.left) / rect.width;
+      const ny = (event.clientY - rect.top) / rect.height;
+
+      let closest = MEKELLE_LANDMARKS[0];
+      let bestDist = Infinity;
+      MEKELLE_LANDMARKS.forEach((lm) => {
+        const dist = Math.hypot(lm.x - nx, lm.y - ny);
+        if (dist < bestDist) {
+          bestDist = dist;
+          closest = lm;
+        }
+      });
+
+      const dropoffSelect = document.getElementById('dropoffSelect');
+      dropoffSelect.value = closest.id;
+      const ride = getActiveRide();
+      ride.dropoffId = closest.id;
+      saveState();
+      recalculateRidePreview();
+      renderActiveTripsList();
+      drawMekelleMap();
+      showToast('Destination Updated', `Drop-off set to ${closest.name}, Mekelle.`, 'amber');
+    }
+
+    function startAnimationLoop() {
+      let lastTime = performance.now();
+      function step(now) {
+        const dt = (now - lastTime) / 1000;
+        lastTime = now;
+
+        if (simulationRunning && state.platform === 'tracking') {
+          const ride = getActiveRide();
+          if (ride) {
+            ride.progress += dt * 0.035;
+            if (ride.progress > 1) ride.progress = 0.05;
+            drawMekelleMap();
+          }
+        }
+        animFrameId = requestAnimationFrame(step);
+      }
+      animFrameId = requestAnimationFrame(step);
+    }
+
+    // =========================================================================
+    // OWNER PORTAL — LOGIN, DRIVER ONBOARDING, SIGNATURES & SALARY CONTROL
+    // =========================================================================
+    function syncOwnerGateView() {
+      const gate = document.getElementById('ownerLoginGate');
+      const dash = document.getElementById('ownerDashboardContent');
+      const badge = document.getElementById('ownerLockBadge');
+
+      if (state.ownerAuthenticated) {
+        gate.classList.add('hidden');
+        dash.classList.remove('hidden');
+        badge.className = 'inline-block h-2 w-2 rounded-full bg-emerald-500';
+        renderOwnerDashboard();
+      } else {
+        dash.classList.add('hidden');
+        gate.classList.remove('hidden');
+        badge.className = 'inline-block h-2 w-2 rounded-full bg-rose-500';
+      }
+    }
+
+    function handleOwnerLogin(event) {
+      event.preventDefault();
+      const enteredName = document.getElementById('ownerNameInput').value.trim();
+      const enteredCode = document.getElementById('ownerPasscodeInput').value.trim();
+      const errEl = document.getElementById('ownerLoginError');
+
+      if (enteredCode !== OWNER_PASSCODE || !enteredName) {
+        errEl.textContent = 'Invalid owner passcode. Use GEDU-OWNER-2026 for Gedamu Kahsay Kasa.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      state.ownerAuthenticated = true;
+      saveState();
+      syncOwnerGateView();
+      showToast('Owner Authenticated', `Welcome, ${OWNER_NAME}. Driver & salary controls unlocked.`, 'emerald');
+    }
+
+    function handleOwnerLogout() {
+      state.ownerAuthenticated = false;
+      saveState();
+      syncOwnerGateView();
+      showToast('Owner Portal Locked', 'Signed out of Gedamu Kahsay Kasa command session.', 'amber');
+    }
+
+    function syncSalaryPreview(source) {
+      const etbInput = document.getElementById('drvSalaryETB');
+      const usdPreview = document.getElementById('drvSalaryUSDPreview');
+      if (!etbInput || !usdPreview) return;
+      if (source === 'ETB') {
+        const usd = etbToUsd(parseFloat(etbInput.value) || 0);
+        usdPreview.value = `$${usd.toFixed(2)} USD`;
+      }
+    }
+
+    function createDriverAccount(event) {
+      event.preventDefault();
+      if (!state.ownerAuthenticated) {
+        showToast('Owner Login Required', 'Sign in as Gedamu Kahsay Kasa first.', 'rose');
+        return;
+      }
+
+      const signedChecked = document.getElementById('drvOwnerSignCheckbox').checked;
+      if (!signedChecked) {
+        showToast('Signature Required', 'Owner Gedamu Kahsay Kasa must sign the agreement.', 'rose');
+        return;
+      }
+
+      const name = document.getElementById('drvName').value.trim();
+      const loginId = document.getElementById('drvLoginId').value.trim();
+      const nationalId = document.getElementById('drvNationalId').value.trim();
+      const phone = document.getElementById('drvPhone').value.trim();
+      const licenseNo = document.getElementById('drvLicense').value.trim();
+      const carType = document.getElementById('drvCarType').value.trim();
+      const contactInfo = document.getElementById('drvContactInfo').value.trim();
+      const salaryETB = Math.max(0, parseFloat(document.getElementById('drvSalaryETB').value) || 0);
+      const hub = document.getElementById('drvHub').value;
+      const agreementTerms = document.getElementById('drvAgreementTerms').value.trim();
+
+      const newDriver = {
+        id: `DRV-${Math.floor(200 + Math.random() * 799)}`,
+        name,
+        loginId,
+        nationalId,
+        phone,
+        licenseNo,
+        carType,
+        contactInfo,
+        hub,
+        salaryETB,
+        paidETB: 0,
+        agreementTerms,
+        signedByOwner: OWNER_NAME,
+        signedDate: new Date().toISOString().slice(0, 10),
+        active: true,
+      };
+
+      state.drivers.unshift(newDriver);
+      saveState();
+      document.getElementById('createDriverForm').reset();
+      document.getElementById('drvOwnerSignCheckbox').checked = true;
+      document.getElementById('drvSalaryETB').value = '18500';
+      syncSalaryPreview('ETB');
+      renderAll();
+      showToast(
+        'Driver Account Created',
+        `${name} attached & signed by ${OWNER_NAME}.`,
+        'emerald'
+      );
+    }
+
+    function loadSelectedDriverSalary() {
+      const sel = document.getElementById('salaryTargetDriverSelect');
+      if (!sel || !state.drivers.length) return;
+      const drv = getDriverById(sel.value);
+      document.getElementById('controlSalaryETB').value = drv.salaryETB;
+      document.getElementById('controlSalaryUSD').value = etbToUsd(drv.salaryETB).toFixed(2);
+    }
+
+    function onControlSalaryETBChange(val) {
+      const num = parseFloat(val) || 0;
+      document.getElementById('controlSalaryUSD').value = etbToUsd(num).toFixed(2);
+    }
+
+    function onControlSalaryUSDChange(val) {
+      const num = parseFloat(val) || 0;
+      document.getElementById('controlSalaryETB').value = Math.round(usdToEtb(num));
+    }
+
+    function saveDriverSalaryAdjustment() {
+      if (!state.ownerAuthenticated) return;
+      const sel = document.getElementById('salaryTargetDriverSelect');
+      const drv = getDriverById(sel.value);
+      const newETB = Math.max(0, parseFloat(document.getElementById('controlSalaryETB').value) || 0);
+      const note = document.getElementById('salaryNoteInput').value.trim();
+
+      drv.salaryETB = newETB;
+      saveState();
+      renderAll();
+      document.getElementById('salaryNoteInput').value = '';
+      showToast(
+        'Salary Updated',
+        `${drv.name}: ${newETB.toLocaleString()} ETB ($${etbToUsd(newETB).toFixed(2)} USD)${
+          note ? ` — ${note}` : ''
+        }`,
+        'emerald'
+      );
+    }
+
+    function recordSalaryPayout() {
+      if (!state.ownerAuthenticated) return;
+      const sel = document.getElementById('salaryTargetDriverSelect');
+      const drv = getDriverById(sel.value);
+      const amountETB = Math.max(0, parseFloat(document.getElementById('controlSalaryETB').value) || drv.salaryETB);
+
+      drv.paidETB = (drv.paidETB || 0) + amountETB;
+      saveState();
+      renderAll();
+      showToast(
+        'Salary Payout Recorded',
+        `Disbursed ${formatMoneyFromETB(amountETB)} to ${drv.name} (Authorized by ${OWNER_NAME}).`,
+        'emerald'
+      );
+    }
+
+    function toggleDriverStatus(driverId) {
+      if (!state.ownerAuthenticated) return;
+      const drv = state.drivers.find((d) => d.id === driverId);
+      if (!drv) return;
+      drv.active = !drv.active;
+      saveState();
+      renderAll();
+      showToast(
+        'Driver Status Changed',
+        `${drv.name} is now ${drv.active ? 'Active' : 'Suspended'}.`,
+        'amber'
+      );
+    }
+
+    function deleteDriver(driverId) {
+      if (!state.ownerAuthenticated) return;
+      if (state.drivers.length <= 1) {
+        showToast('Keep At Least One Driver', 'At least one driver profile must remain active.', 'rose');
+        return;
+      }
+      const target = state.drivers.find((d) => d.id === driverId);
+      state.drivers = state.drivers.filter((d) => d.id !== driverId);
+      if (state.rides.some((r) => r.driverId === driverId)) {
+        state.rides.forEach((r) => {
+          if (r.driverId === driverId) r.driverId = state.drivers[0].id;
+        });
+      }
+      saveState();
+      renderAll();
+      showToast('Driver Removed', `${target ? target.name : 'Driver'} removed from registry.`, 'amber');
+    }
+
+    function resetDemoData() {
+      state.drivers = structuredClone(DEFAULT_DRIVERS);
+      state.rides = structuredClone(DEFAULT_RIDES);
+      state.activeRideCode = DEFAULT_RIDES[0].code;
+      state.fxRate = 126.0;
+      document.getElementById('fxRateInput').value = '126.0';
+      saveState();
+      renderAll();
+      showToast('Demo Data Reset', 'Restored sample Tigray drivers and Mekelle live trips.', 'amber');
+    }
+
+    function renderOwnerDashboard() {
+      const totalETB = state.drivers.reduce((sum, d) => sum + Number(d.salaryETB || 0), 0);
+      const totalUSD = etbToUsd(totalETB);
+      const activeCount = state.drivers.filter((d) => d.active).length;
+
+      document.getElementById('kpiDriverCount').textContent = state.drivers.length;
+      document.getElementById('kpiActiveDrivers').textContent = `${activeCount} Active • Signed`;
+      document.getElementById('kpiPayrollETB').textContent = `${totalETB.toLocaleString()} ETB`;
+      document.getElementById('kpiPayrollUSD').textContent = `$${totalUSD.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
+      document.getElementById('kpiFxNote').textContent = `At ${state.fxRate.toFixed(1)} ETB / USD`;
+      document.getElementById('kpiActiveRides').textContent = state.rides.length;
+
+      const salarySelect = document.getElementById('salaryTargetDriverSelect');
+      const prevSelected = salarySelect.value;
+      salarySelect.innerHTML = state.drivers
+        .map((d) => `<option value="${d.id}">${d.name} (${d.hub} • ${d.loginId})</option>`)
+        .join('');
+      if (prevSelected && state.drivers.some((d) => d.id === prevSelected)) {
+        salarySelect.value = prevSelected;
+      }
+      loadSelectedDriverSalary();
+      syncSalaryPreview('ETB');
+
+      const tbody = document.getElementById('driversTableBody');
+      tbody.innerHTML = state.drivers
+        .map((d) => {
+          const usdSal = etbToUsd(d.salaryETB).toFixed(2);
+          return `
+            <tr class="hover:bg-slate-50/80">
+              <td class="py-3 px-3 align-top">
+                <div class="font-bold text-slate-900">${d.name}</div>
+                <div class="text-xs font-mono text-slate-500">${d.loginId}</div>
+                <div class="text-[11px] text-amber-700 font-semibold mt-0.5">${d.hub} Hub</div>
+              </td>
+              <td class="py-3 px-3 align-top text-xs">
+                <div><span class="text-slate-400">ID:</span> <span class="font-mono font-semibold">${d.nationalId}</span></div>
+                <div class="mt-0.5"><span class="text-slate-400">License:</span> <span class="font-mono font-semibold">${d.licenseNo}</span></div>
+                <div class="mt-0.5"><span class="text-slate-400">Phone:</span> ${d.phone}</div>
+              </td>
+              <td class="py-3 px-3 align-top text-xs">
+                <div class="font-semibold text-slate-800">${d.carType}</div>
+                <div class="text-slate-500 mt-0.5">${d.contactInfo}</div>
+              </td>
+              <td class="py-3 px-3 align-top text-xs">
+                <div class="font-extrabold text-slate-900">${Number(d.salaryETB).toLocaleString()} ETB</div>
+                <div class="font-bold text-emerald-700">$${usdSal} USD / mo</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Paid: ${Number(d.paidETB || 0).toLocaleString()} ETB</div>
+              </td>
+              <td class="py-3 px-3 align-top text-xs">
+                <span class="inline-flex items-center rounded-md bg-amber-50 border border-amber-200 px-2 py-0.5 font-bold text-amber-900">
+                  Signed: ${d.signedByOwner}
+                </span>
+                <div class="text-[11px] text-slate-500 mt-1 line-clamp-2 max-w-[200px]">${d.agreementTerms}</div>
+              </td>
+              <td class="py-3 px-3 align-top text-right whitespace-nowrap space-x-1">
+                <button
+                  type="button"
+                  onclick="toggleDriverStatus('${d.id}')"
+                  class="rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                    d.active
+                      ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                      : 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                  }"
+                >
+                  ${d.active ? 'Suspend' : 'Activate'}
+                </button>
+                <button
+                  type="button"
+                  onclick="deleteDriver('${d.id}')"
+                  class="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1 text-xs font-semibold transition"
+                >
+                  Remove
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // MASTER RENDER & INITIALIZATION
+    // =========================================================================
+    function renderAll() {
+      syncCurrencyButtons();
+      document.getElementById('fxRateInput').value = state.fxRate;
+
+      const activeRide = getActiveRide();
+      document.getElementById('activeTripCodeBadge').textContent = `TRIP #${activeRide.code}`;
+      document.getElementById('tripStatusBadge').textContent = activeRide.status;
+      document.getElementById('shareLinkInput').value =
+        `https://gedu-uber.et/track/${activeRide.code}?hub=mekelle&owner=gedamu-kahsay`;
+
+      populateRideSelects();
+      recalculateRidePreview();
+      renderActiveTripsList();
+      drawMekelleMap();
+
+      if (state.ownerAuthenticated) {
+        renderOwnerDashboard();
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (state.platform === 'tracking') {
+        resizeAndDrawMap();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderTigrayStripAndCorridors();
+      switchPlatform(state.platform);
+      if (state.trackingRole === 'driver') {
+        setTrackingRole('driver');
+      } else {
+        setTrackingRole('customer');
+      }
+      setMapStyle(state.mapStyle);
+      renderAll();
+      resizeAndDrawMap();
+
+      const mapCanvas = document.getElementById('mekelleMapCanvas');
+      if (mapCanvas) {
+        mapCanvas.addEventListener('click', handleMapCanvasClick);
+      }
+
+      startAnimationLoop();
+    });
+  </script>
+</body>
+</html>
